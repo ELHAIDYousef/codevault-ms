@@ -21,6 +21,8 @@ You need Java 21 and Docker.
    docker compose --env-file .env -f infra/docker-compose.yml up -d
    ```
 
+   Every port is published on `127.0.0.1` only. If a port is busy on your machine (for example a system PostgreSQL on 5432), set its `*_HOST_PORT` variable in `.env`, such as `POSTGRES_HOST_PORT=5433`. Then connect to that port from the host.
+
 3. Run the fast tests of one service. *Phase 0, not available yet.*
 
    ```bash

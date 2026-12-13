@@ -32,7 +32,7 @@ Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`
 - Request bodies bind to DTOs with Bean Validation, never to entities.
 - Check ownership on every read, update and delete. Deny by default.
 - Validate Compose only with `docker compose --env-file .env -f infra/docker-compose.yml config --quiet`. Plain `docker compose config` prints the secrets from `.env`.
-- Bind published ports to `127.0.0.1`. Pin image versions, never `:latest`.
+- Bind published ports to `127.0.0.1`, as `"127.0.0.1:${NAME_HOST_PORT:-default}:container"`. The host port can change in `.env` (the user's PostgreSQL port may be 5433). Pin image versions, never `:latest`.
 - Pin GitHub Actions by full commit SHA, with the version in a comment.
 - Ask before adding a dependency. Write the failing test first.
 - One behavior per chunk. Stop and report after each chunk.

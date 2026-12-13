@@ -4,6 +4,8 @@
 # Validate with --quiet only. The plain "config" prints the secrets from .env:
 #   docker compose --env-file .env -f infra/docker-compose.yml config --quiet
 # Secrets come from .env (see .env.example). Never write a password in this file.
+# Published ports: "127.0.0.1:${<NAME>_HOST_PORT:-<default>}:<container port>". Only the host side
+# can change, through .env. The address stays 127.0.0.1.
 name: codevault
 
 services:
@@ -21,7 +23,8 @@ services:
       AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Set AUDIT_DB_PASSWORD in .env}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      # Always 127.0.0.1. The host port can be changed in .env when 5432 is busy on your machine.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18 and later keep the data in a version folder under /var/lib/postgresql.
       - postgres-data:/var/lib/postgresql

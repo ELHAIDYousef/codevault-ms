@@ -24,10 +24,14 @@ DBS=(users_db snippets_db engagement_db notifications_db audit_db keycloak_db)
 USERS=(users_user snippets_user engagement_user notifications_user audit_user keycloak_user)
 PWVARS=(USERS_DB_PASSWORD SNIPPETS_DB_PASSWORD ENGAGEMENT_DB_PASSWORD NOTIFICATIONS_DB_PASSWORD AUDIT_DB_PASSWORD KEYCLOAK_DB_PASSWORD)
 
-# can_connect <user> <password-variable> <database>: 0 if the login works. Uses TCP, so passwords are checked.
+# Connections use the service name "postgres" (the container's network address), the same path a real
+# client takes through the published port. Not 127.0.0.1: inside the container, the image trusts
+# the local socket and loopback without a password, so passwords would not be checked there.
+
+# can_connect <user> <password-variable> <database>: 0 if the login works.
 can_connect() {
   "${DC[@]}" exec -T postgres bash -c \
-    "PGPASSWORD=\"\$$2\" psql -h 127.0.0.1 -U '$1' -d '$3' -tAc 'select 1'" >/dev/null 2>&1
+    "PGPASSWORD=\"\$$2\" psql -h postgres -U '$1' -d '$3' -tAc 'select 1'" >/dev/null 2>&1
 }
 
 # 1. The Compose file is valid. (Only --quiet: the plain form prints the secrets.)
@@ -36,13 +40,24 @@ check "docker compose config --quiet passes" 0 $?
 
 # 2. The service starts and becomes healthy.
 "${DC[@]}" up -d --wait postgres >/dev/null 2>&1
-check "postgres starts and is healthy" 0 $?
+started=$?
+check "postgres starts and is healthy" 0 "$started"
+if [ "$started" -ne 0 ]; then
+  # Without a running service, every "refused" check below would pass for the wrong reason.
+  echo
+  echo "Stopped early: the service is not healthy. See: ${DC[*]} ps -a   and   ${DC[*]} logs postgres"
+  echo "Common cause: port 5432 is already used on this machine (ss -ltnp | grep 5432)."
+  echo "passed: $pass, failed: $fail"
+  exit 1
+fi
 
-# 3. The port is published on 127.0.0.1 only.
-case "$("${DC[@]}" port postgres 5432 2>/dev/null)" in
-  127.0.0.1:5432) check "port 5432 is bound to 127.0.0.1" 0 0 ;;
-  *) check "port 5432 is bound to 127.0.0.1" 0 1 ;;
-esac
+# 3. The port is published on 127.0.0.1 only, on the host port from POSTGRES_HOST_PORT (default 5432).
+#    The config is piped straight into jq, so only the address and port are ever shown, never secrets.
+wanted="$("${DC[@]}" config --format json 2>/dev/null |
+  jq -r '.services.postgres.ports[0] | "\(.host_ip):\(.published)"' 2>/dev/null)"
+check "compose publishes postgres on 127.0.0.1 only" "127.0.0.1" "${wanted%%:*}"
+actual="$("${DC[@]}" port postgres 5432 2>/dev/null)"
+check "the running container uses that host port" "$wanted" "$actual"
 
 # 4. The six databases exist.
 list="$("${DC[@]}" exec -T postgres psql -U postgres -d postgres -tAc \
@@ -62,7 +77,7 @@ for i in "${!DBS[@]}"; do
   done
   # A wrong password is refused too.
   "${DC[@]}" exec -T postgres bash -c \
-    "PGPASSWORD='wrong-password' psql -h 127.0.0.1 -U '${USERS[$i]}' -d '${DBS[$i]}' -tAc 'select 1'" >/dev/null 2>&1
+    "PGPASSWORD='wrong-password' psql -h postgres -U '${USERS[$i]}' -d '${DBS[$i]}' -tAc 'select 1'" >/dev/null 2>&1
   [ $? -ne 0 ]
   check "${USERS[$i]} is refused with a wrong password" 0 $?
 done
