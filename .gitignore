@@ -10,3 +10,6 @@ frontend/dist/
 
 # Logs
 *.log
+
+# Local Claude Code settings
+.claude/settings.local.json
