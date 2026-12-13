@@ -37,6 +37,13 @@ class DiscoveryApplicationTest {
   }
 
   @Test
+  void listensOnLoopbackByDefault() {
+    // Safe by default: a plain "java -jar" is not reachable from the network.
+    // The Dockerfile overrides this with SERVER_ADDRESS=0.0.0.0, because a container needs it.
+    assertThat(config.getProperty("server.address")).isEqualTo("127.0.0.1");
+  }
+
+  @Test
   void doesNotRegisterWithItselfOrFetchTheRegistry() {
     assertThat(config.getProperty("eureka.client.register-with-eureka")).isEqualTo("false");
     assertThat(config.getProperty("eureka.client.fetch-registry")).isEqualTo("false");

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tests for fast-tests.sh. Run: bash .claude/hooks/test-fast-tests.sh
+# Tests for .claude/hooks/fast-tests.sh. Run: bash .claude/tests/test-fast-tests.sh
 # Each case builds a temp git repo with a stub ./mvnw, then feeds the hook a Stop input.
 set -u
 
-HOOK="$(cd "$(dirname "$0")" && pwd)/fast-tests.sh"
+HOOK="$(cd "$(dirname "$0")/../hooks" && pwd)/fast-tests.sh"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 

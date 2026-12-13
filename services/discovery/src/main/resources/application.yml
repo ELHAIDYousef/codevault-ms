@@ -4,6 +4,10 @@ spring:
 
 server:
   port: 8761
+  # Safe by default: only this machine can reach the registry (it has no login).
+  # The Dockerfile sets SERVER_ADDRESS=0.0.0.0, because inside a container this must listen on all
+  # interfaces. The published port is bound to 127.0.0.1 on the host.
+  address: 127.0.0.1
 
 eureka:
   client:

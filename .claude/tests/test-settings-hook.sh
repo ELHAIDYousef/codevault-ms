@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests that .claude/settings.json registers the Stop hook, and that the registered
-# command blocks the stop when tests fail. Run: bash .claude/hooks/test-settings-hook.sh
+# command blocks the stop when tests fail. Run: bash .claude/tests/test-settings-hook.sh
 set -u
 
 PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"

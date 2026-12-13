@@ -15,6 +15,9 @@ Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`
 - Infra checks (need a ready `.env`): `bash infra/postgres/test-postgres.sh`, `bash infra/test-infra.sh`
 - Fast tests of one service: `cd services/<name> && ./mvnw -B test`
 - Full build with `*IT` tests: `cd services/<name> && ./mvnw -B verify`
+- Image of `discovery` (builds the jar and the image, checks them): `bash services/discovery/test-image.sh`
+- Claude config tests: `for t in .claude/tests/test-*.sh; do bash "$t"; done`
+- CI scripts tests: `bash .github/scripts/test-changed-paths.sh`, `bash .github/scripts/test-ci-workflow.sh`
 - Frontend: not set up yet (Phase 1+)
 
 ## Layout
@@ -22,7 +25,8 @@ Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`
 - `infra/`: Compose file (PostgreSQL, Redis, Kafka, Keycloak) and `postgres/init.sh`; Keycloak realm and theme (Phase 1)
 - `frontend/`: React app (Phase 1+)
 - `docs/`: `SPEC.md`, `adr/` (Phase 0), `specs/` (one spec per phase)
-- `.github/workflows/`: CI (Phase 0, chunk 15)
+- `.github/workflows/ci.yml`: CI. Helper scripts and their tests: `.github/scripts/`. How to change it: the `ci` skill
+- `.claude/`: hooks, reviewer agent, skills, and the tests of all of them in `.claude/tests/`
 
 ## Rules
 - Never read `.env`. Edit `.env.example` only. Secrets live in environment variables.

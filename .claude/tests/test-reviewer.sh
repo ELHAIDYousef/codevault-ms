@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests that .claude/agents/reviewer.md has valid front matter and is read-only.
-# Run: bash .claude/agents/test-reviewer.sh
+# Run: bash .claude/tests/test-reviewer.sh
 set -u
 
 PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"

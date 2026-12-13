@@ -44,11 +44,37 @@ You need Java 21 and Docker.
    cd services/<name> && ./mvnw -B verify
    ```
 
+5. Build and check the Docker image of `discovery`. It packages the jar that `./mvnw` builds, runs the container as a non-root user with a capped heap, and checks that it answers on 8761.
+
+   ```bash
+   bash services/discovery/test-image.sh
+   ```
+
 The React frontend comes in Phase 1 and later.
+
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push. Path filters decide which jobs run:
+
+| Job | Runs when | What it does |
+| --- | --- | --- |
+| `discovery` | `services/discovery/**` changes | `./mvnw -B -ntp verify`, then builds and checks the image |
+| `claude-tests` | `.claude/**` changes | runs the scripts in `.claude/tests/` |
+| `gitleaks` | always | scans the git history for secrets with the gitleaks CLI (pinned version, checksum verified) |
+
+The token is read-only, and every action is pinned to a full commit SHA. The `ci` skill in `.claude/skills/ci/` explains how to add a service job.
+
+To run the same checks on your machine:
+
+```bash
+for t in .claude/tests/test-*.sh; do bash "$t"; done   # Claude config tests
+bash .github/scripts/test-changed-paths.sh             # path filters
+bash .github/scripts/test-ci-workflow.sh               # workflow rules
+```
 
 ## Repository layout
 
-Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/`, `services/discovery/` and `CLAUDE.md`.
+Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/`, `services/discovery/`, `.github/` and `CLAUDE.md`.
 
 ```text
 codevault-ms/
@@ -60,7 +86,10 @@ codevault-ms/
 │   ├── adr/                architecture decision records
 │   └── specs/              one spec per phase
 ├── README.md
-└── .github/workflows/      CI
+├── .github/
+│   ├── workflows/ci.yml    CI
+│   └── scripts/            path filters, gitleaks install, and their tests
+└── .claude/                Claude Code setup: hooks, reviewer agent, skills, tests
 ```
 
 ## Architecture decisions

@@ -1,0 +1,120 @@
+# CI for the CodeVault monorepo. One workflow, one job per area, path filters decide which jobs run.
+# Rules (checked by .github/scripts/test-ci-workflow.sh):
+#   - read-only token (permissions: contents: read), no job asks for more
+#   - every action is pinned to a full commit SHA, with the version in a comment
+#   - no ${{ }} expression inside a run: script; pass values through env: instead
+# How to add a service job: see .claude/skills/ci/SKILL.md
+name: CI
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+# A new run on the same branch cancels the old one. A pull request and its branch push share one group.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  # Decides which areas changed. The scripts in .github/scripts are tested here first.
+  changes:
+    name: Path filters
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      discovery: ${{ steps.filter.outputs.discovery }}
+      claude: ${{ steps.filter.outputs.claude }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the path filters and the workflow rules
+        run: |
+          bash .github/scripts/test-changed-paths.sh
+          bash .github/scripts/test-ci-workflow.sh
+      - name: Find the changed areas
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          # A new branch has no "before" commit, and a force push can lose it: then run everything.
+          run_all=false
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            run_all=true
+          fi
+          files=""
+          if [ "$run_all" = "false" ]; then files="$(git diff --name-only "$base" HEAD)"; fi
+          printf '%s\n' "$files" | RUN_ALL="$run_all" bash .github/scripts/changed-paths.sh | tee -a "$GITHUB_OUTPUT"
+
+  discovery:
+    name: discovery
+    needs: changes
+    if: needs.changes.outputs.discovery == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/discovery
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/discovery/pom.xml
+      - name: Build and test (fast tests and *IT)
+        run: ./mvnw -B -ntp verify
+      - name: Build the image and check it (non-root, capped heap, answers on 8761)
+        run: bash test-image.sh
+
+  # The scripts that test the Claude Code setup (hooks, reviewer agent, settings).
+  claude-tests:
+    name: Claude config tests
+    needs: changes
+    if: needs.changes.outputs.claude == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the scripts in .claude/tests
+        run: |
+          status=0
+          for t in .claude/tests/test-*.sh; do
+            echo "::group::$t"
+            bash "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+  # Always runs, on every pull request and every push. No path filter: a secret can land anywhere.
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (pinned version, checksum verified)
+        run: |
+          bash .github/scripts/install-gitleaks.sh "$RUNNER_TEMP/gitleaks-bin"
+          echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
+      - name: Scan the repository history
+        run: gitleaks git --no-banner --redact --verbose .
+      - name: Self-test with a fake key planted outside the repository
+        run: bash .github/scripts/test-gitleaks.sh
