@@ -413,7 +413,7 @@ Services are built one at a time; each phase ends with working, tested software 
 
 ## ADRs
 
-Each decision that shapes the code gets one short record in [docs/adr/](adr/): context, decision, consequences. New records start from the [template](adr/template.md). All seven are written in Phase 0; a title below links to its record once the file exists.
+Each decision that shapes the code gets one short record in [docs/adr/](adr/): context, decision, consequences. New records start from the [template](adr/template.md). All seven are written in Phase 0.
 
 | ADR | Title | Status |
 | --- | --- | --- |
@@ -421,8 +421,8 @@ Each decision that shapes the code gets one short record in [docs/adr/](adr/): c
 | 0002 | [REST between frontend and services; GraphQL BFF deferred](adr/0002-rest-between-frontend-and-services-graphql-bff-deferred.md) | Accepted |
 | 0003 | [Eureka for service discovery](adr/0003-eureka-for-service-discovery.md) | Accepted |
 | 0004 | [Elasticsearch for search](adr/0004-elasticsearch-for-search.md) | Accepted |
-| 0005 | Outbox through Spring Modulith's event publication registry | Accepted |
-| 0006 | Collections owned by snippet-service | Accepted |
+| 0005 | [Outbox through Spring Modulith's event publication registry](adr/0005-outbox-through-spring-modulith-event-publication-registry.md) | Accepted |
+| 0006 | [Collections owned by snippet-service](adr/0006-collections-owned-by-snippet-service.md) | Accepted |
 | 0007 | [Spring Boot 4.1 as the baseline](adr/0007-spring-boot-4-1-as-the-baseline.md) | Accepted |
 
 ## Open questions
