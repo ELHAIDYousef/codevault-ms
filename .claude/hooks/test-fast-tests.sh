@@ -19,6 +19,7 @@ make_repo() {
 #!/usr/bin/env bash
 echo "$PWD :: $*" >> "$CALLS_LOG"
 echo "stub mvnw output"
+[ -n "${STUB_SLEEP:-}" ] && sleep "$STUB_SLEEP"
 exit "${STUB_EXIT:-0}"
 EOF
   chmod +x "$dir/services/discovery/mvnw"
@@ -29,14 +30,26 @@ EOF
   git -C "$dir" -c user.name=t -c user.email=t@t commit -q -m init
 }
 
-# run_hook <cwd> <stop_hook_active> <stub_exit>: prints the exit code.
+BASH_BIN="$(command -v bash)"
+
+# run_hook <cwd> <stop_hook_active> <stub_exit> [path]: prints the exit code.
+# The optional 4th argument replaces PATH for the hook (to simulate a missing tool).
 run_hook() {
-  local cwd="$1" active="$2" stub="$3"
+  local cwd="$1" active="$2" stub="$3" path="${4:-$PATH}"
   : > "$WORK/calls.log"
   printf '{"session_id":"s1","cwd":"%s","hook_event_name":"Stop","stop_hook_active":%s}' \
     "$cwd" "$active" |
-    CALLS_LOG="$WORK/calls.log" STUB_EXIT="$stub" bash "$HOOK" >"$WORK/out.txt" 2>"$WORK/err.txt"
+    PATH="$path" CALLS_LOG="$WORK/calls.log" STUB_EXIT="$stub" "$BASH_BIN" "$HOOK" \
+      >"$WORK/out.txt" 2>"$WORK/err.txt"
   echo $?
+}
+
+# make_bin <dir> <tool...>: a folder holding only symlinks to the given tools.
+make_bin() {
+  local dir="$1"; shift
+  mkdir -p "$dir"
+  local t
+  for t in "$@"; do ln -s "$(command -v "$t")" "$dir/$t"; done
 }
 
 check() { # check <name> <expected> <actual>
@@ -87,6 +100,39 @@ check "untracked file in a service runs tests" 2 "$(run_hook "$R7" false 1)"
 # 8. cwd that is not a git repo gives exit 0 (nothing to check).
 mkdir -p "$WORK/plain"
 check "not a git repo gives exit 0" 0 "$(run_hook "$WORK/plain" false 1)"
+
+# 9. A slow service is stopped by the time limit: exit 2 and a clear message.
+export FAST_TESTS_BUDGET=2
+start=$SECONDS
+check "slow tests give exit 2" 2 "$(STUB_SLEEP=30 run_hook "$R1" false 0)"
+elapsed=$((SECONDS - start))
+grep -q "tests timed out in services/discovery" "$WORK/err.txt" && check "timeout message names the service" 0 0 \
+  || check "timeout message names the service" 0 1
+[ "$elapsed" -lt 15 ] && check "slow tests are cut short (under 15 s)" 0 0 \
+  || check "slow tests are cut short (under 15 s)" 0 "took ${elapsed}s"
+unset FAST_TESTS_BUDGET
+grep -q 'FAST_TESTS_BUDGET:-270' "$HOOK" && check "default budget is 270 s (under the 300 s hook limit)" 0 0 \
+  || check "default budget is 270 s (under the 300 s hook limit)" 0 1
+
+# 10. Missing tools or a failing git diff give exit 1 and a message, never a quiet 0.
+make_bin "$WORK/bin-nojq" cat git tail timeout mktemp rm
+check "missing jq gives exit 1" 1 "$(run_hook "$R1" false 1 "$WORK/bin-nojq")"
+grep -qi "jq" "$WORK/err.txt" && check "missing jq is explained on stderr" 0 0 \
+  || check "missing jq is explained on stderr" 0 1
+
+make_bin "$WORK/bin-nogit" cat jq tail timeout mktemp rm
+check "missing git gives exit 1" 1 "$(run_hook "$R1" false 1 "$WORK/bin-nogit")"
+grep -qi "git" "$WORK/err.txt" && check "missing git is explained on stderr" 0 0 \
+  || check "missing git is explained on stderr" 0 1
+
+R10="$WORK/r10"; mkdir -p "$R10"; git -C "$R10" init -q -b main   # no commit, so "git diff HEAD" fails
+check "failing git diff gives exit 1" 1 "$(run_hook "$R10" false 1)"
+grep -qi "git diff" "$WORK/err.txt" && check "git diff failure is explained on stderr" 0 0 \
+  || check "git diff failure is explained on stderr" 0 1
+
+# 11. The loop guard is documented in the script.
+grep -q "block once, then allow" "$HOOK" && check "loop guard comment is present" 0 0 \
+  || check "loop guard comment is present" 0 1
 
 echo
 echo "passed: $pass, failed: $fail"

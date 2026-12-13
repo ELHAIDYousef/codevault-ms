@@ -25,6 +25,7 @@ Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`
 
 ## Rules
 - Never read `.env`. Edit `.env.example` only. Secrets live in environment variables.
+- Test configs use dummy or Testcontainers credentials only, never real ones.
 - Each service owns its database. No service reads another one's database.
 - Flyway owns the schema. Hibernate only validates.
 - Users are identified by the Keycloak `sub` (UUID). Time is `Instant` in UTC.
