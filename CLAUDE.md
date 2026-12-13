@@ -1,0 +1,38 @@
+# CodeVault Microservices
+
+Rebuild of the CodeVault monolith as six services behind a gateway, with Kafka events and Keycloak.
+Full spec: `docs/SPEC.md`. Decisions: `docs/adr/` (Phase 0, chunks 6a-8). Current plan: `PLAN.md` (local file, not committed).
+
+## Stack
+- Java 21, Spring Boot 4.1 with its matching Spring Cloud release train
+- PostgreSQL (one database per service), Kafka (KRaft), Redis, Keycloak
+- Elasticsearch (Phase 4)
+- Frontend: React 18, TypeScript, Tailwind CSS, TanStack Query (Phase 1+)
+
+## Commands
+Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`.
+- Infra up: `docker compose -f infra/docker-compose.yml up -d` (Phase 0, chunks 10-12)
+- Fast tests of one service: `cd services/<name> && ./mvnw -B test` (Phase 0, chunk 13)
+- Full build with `*IT` tests: `cd services/<name> && ./mvnw -B verify` (Phase 0, chunk 13)
+- Frontend: not set up yet (Phase 1+)
+
+## Layout
+- `services/<name>/`: one folder per service (first one: `discovery`, Phase 0 chunk 13)
+- `infra/`: Compose file, Keycloak realm and theme, Postgres init script (Phase 0, chunks 10-12)
+- `frontend/`: React app (Phase 1+)
+- `docs/`: `SPEC.md`, `adr/` (Phase 0), `specs/` (one spec per phase)
+- `.github/workflows/`: CI (Phase 0, chunk 15)
+
+## Rules
+- Never read `.env`. Edit `.env.example` only. Secrets live in environment variables.
+- Each service owns its database. No service reads another one's database.
+- Flyway owns the schema. Hibernate only validates.
+- Users are identified by the Keycloak `sub` (UUID). Time is `Instant` in UTC.
+- Request bodies bind to DTOs with Bean Validation, never to entities.
+- Check ownership on every read, update and delete. Deny by default.
+- Bind published ports to `127.0.0.1`. Pin image versions, never `:latest`.
+- Pin GitHub Actions by full commit SHA, with the version in a comment.
+- Ask before adding a dependency. Write the failing test first.
+- One behavior per chunk. Stop and report after each chunk.
+- Never run `git commit` or `git push`. Suggest a Conventional Commit message instead.
+- Every Java class gets the author Javadoc from `~/.claude/CLAUDE.md`.
