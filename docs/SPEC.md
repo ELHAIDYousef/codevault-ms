@@ -419,11 +419,11 @@ Each decision that shapes the code gets one short record in [docs/adr/](adr/): c
 | --- | --- | --- |
 | 0001 | [Keycloak instead of a custom auth service](adr/0001-keycloak-instead-of-a-custom-auth-service.md) | Accepted |
 | 0002 | [REST between frontend and services; GraphQL BFF deferred](adr/0002-rest-between-frontend-and-services-graphql-bff-deferred.md) | Accepted |
-| 0003 | Eureka for service discovery | Accepted |
+| 0003 | [Eureka for service discovery](adr/0003-eureka-for-service-discovery.md) | Accepted |
 | 0004 | [Elasticsearch for search](adr/0004-elasticsearch-for-search.md) | Accepted |
 | 0005 | Outbox through Spring Modulith's event publication registry | Accepted |
 | 0006 | Collections owned by snippet-service | Accepted |
-| 0007 | Spring Boot 4.1 as the baseline | Accepted |
+| 0007 | [Spring Boot 4.1 as the baseline](adr/0007-spring-boot-4-1-as-the-baseline.md) | Accepted |
 
 ## Open questions
 
