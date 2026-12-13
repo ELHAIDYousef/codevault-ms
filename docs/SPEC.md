@@ -355,7 +355,7 @@ codevault-ms/
 ├── infra/
 │   ├── docker-compose.yml
 │   ├── keycloak/               (realm export, login theme)
-│   └── postgres/init.sql       (one database per service)
+│   └── postgres/init.sh        (one database per service)
 ├── docs/
 │   ├── adr/
 │   └── specs/
@@ -402,7 +402,7 @@ Services are built one at a time; each phase ends with working, tested software 
 
 | Phase | Scope | Done when |
 | --- | --- | --- |
-| 0. Foundations | Monorepo, CI skeleton, Compose with PostgreSQL, Kafka, Redis and Keycloak, ADR-0001 and ADR-0002 | docker compose up starts the infrastructure; CI is green on an empty service |
+| 0. Foundations | Monorepo, CI skeleton, Compose with PostgreSQL, Kafka, Redis and Keycloak, all seven ADRs (0001 to 0007) | docker compose up starts the infrastructure; CI is green on an empty service |
 | 1. Identity and users | Gateway, Eureka, Keycloak realm with GitHub and Google, user-service with profiles and admin deactivation | The React app logs in through Keycloak; /api/users/me returns the profile; a deactivated user cannot refresh |
 | 2. Snippets | snippet-service: snippets, tags, the three visibilities, share tokens, collections with the access fix, Recent and Top feeds, views, batch fetch | Same behaviour as the monolith for these features; Flyway migrations; collection access tests pass |
 | 3. Engagement and events | engagement-service: stars, saves, comments, replies, mentions, viewer state; Kafka, outbox, counters, local snippet copy | A star updates the counter within seconds; a duplicate event changes data once |
@@ -413,49 +413,25 @@ Services are built one at a time; each phase ends with working, tested software 
 
 ## ADRs
 
-Each decision that shapes the code gets one short record in docs/adr/: context, decision, consequences. Three are written in full here; the rest follow the same format during Phase 0.
+Each decision that shapes the code gets one short record in [docs/adr/](adr/): context, decision, consequences. New records start from the [template](adr/template.md). All seven are written in Phase 0; a title below links to its record once the file exists.
 
 | ADR | Title | Status |
 | --- | --- | --- |
-| 0001 | Keycloak instead of a custom auth service | Accepted |
-| 0002 | REST between frontend and services; GraphQL BFF deferred | Accepted |
+| 0001 | [Keycloak instead of a custom auth service](adr/0001-keycloak-instead-of-a-custom-auth-service.md) | Accepted |
+| 0002 | [REST between frontend and services; GraphQL BFF deferred](adr/0002-rest-between-frontend-and-services-graphql-bff-deferred.md) | Accepted |
 | 0003 | Eureka for service discovery | Accepted |
-| 0004 | Elasticsearch for search | Accepted |
+| 0004 | [Elasticsearch for search](adr/0004-elasticsearch-for-search.md) | Accepted |
 | 0005 | Outbox through Spring Modulith's event publication registry | Accepted |
 | 0006 | Collections owned by snippet-service | Accepted |
 | 0007 | Spring Boot 4.1 as the baseline | Accepted |
-
-### ADR-0001: Keycloak instead of a custom auth service
-
-**Context.** The monolith signs its own JWTs with one shared HS256 secret and returns OAuth tokens in the redirect URL. Split into services, every service would need that secret, so any of them could create valid tokens. The password grant needed by a custom React login form is forbidden by current OAuth guidance.
-
-**Decision.** Keycloak handles registration, login, GitHub and Google login, roles and token signing with RS256. The React app uses the Authorization Code flow with PKCE on Keycloak's hosted login page, themed for CodeVault. Every service is an OAuth2 resource server; user-service stores profiles keyed by Keycloak's user ID.
-
-**Consequences.** No token code to write or secure in the services, and tokens no longer appear in URLs. Keycloak adds 0.5 to 1 GB of RAM and a realm to configure and export. Deactivation takes effect within the 5-minute access-token lifetime instead of instantly.
-
-### ADR-0002: REST between frontend and services; GraphQL BFF deferred
-
-**Context.** A page needs data from 2 to 3 services at most; TanStack Query already sends those calls in parallel. GraphQL would remove extra calls but adds a schema layer, query-cost limits, harder HTTP caching and new attack surface.
-
-**Decision.** Services expose REST APIs documented with SpringDoc. Two endpoints remove the main N+1 problems: batch fetch of snippets by IDs, and viewer state (starred, saved) for a whole feed page. A GraphQL BFF in front of the REST services is optional in Phase 7.
-
-**Consequences.** Simple gateway rate limiting, HTTP caching and Swagger stay available. The snippet page makes three parallel calls instead of one query. Adding GraphQL later changes no service.
-
-### ADR-0004: Elasticsearch for search
-
-**Context.** Users search code, where names like findByIdAndOwnerEmail hold several words. PostgreSQL full-text search treats such a name as one token, so a search for "owner" misses it, and it has no built-in typo tolerance. search-service is a read model built only from snippet events, so its engine can change without touching any other service.
-
-**Decision.** search-service stores one Elasticsearch document per snippet behind a snippets alias. A custom analyzer splits camelCase and snake_case; queries use field boosts, fuzziness, filters, aggregations and highlighting. Rebuilds replay the compacted snippet-events topic into a new index, then move the alias.
-
-**Consequences.** Code-aware search, typo tolerance, facet counts and highlighting come built in. Elasticsearch adds about 1.5 to 2 GB of RAM and one more system to configure and upgrade; it needs no backups because the index can be rebuilt from Kafka. If RAM becomes a problem, PostgreSQL full-text search can replace it inside search-service alone.
 
 ## Open questions
 
 These are settled during Phase 0, before the first service is built.
 
-- [ ] Migrate the monolith's users and snippets, or start fresh with seed data?
+- [x] Migrate the monolith's users and snippets, or start fresh with seed data? **Decided: start fresh with seed data. No import script.**
 - [ ] Username: take Keycloak's username, or let users choose one in CodeVault on first login?
-- [ ] Avatar: keep a URL, or add uploads to object storage (MinIO or S3)?
+- [x] Avatar: keep a URL, or add uploads to object storage (MinIO or S3)? **Decided: a plain URL. No MinIO in Compose.**
 - [ ] Hosting after local: one VM running Docker Compose, and which size?
 - [ ] Rate limits: how many snippets, comments, stars and reports per user per minute?
 - [ ] Notification retention: delete read notifications after how many days?
