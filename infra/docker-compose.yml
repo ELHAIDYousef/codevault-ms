@@ -1,0 +1,36 @@
+# Local infrastructure for CodeVault.
+# Run from the repo root, with the env file given on purpose (it lives at the repo root, not in infra/):
+#   docker compose --env-file .env -f infra/docker-compose.yml up -d
+# Validate with --quiet only. The plain "config" prints the secrets from .env:
+#   docker compose --env-file .env -f infra/docker-compose.yml config --quiet
+# Secrets come from .env (see .env.example). Never write a password in this file.
+name: codevault
+
+services:
+  postgres:
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Read by postgres/init.sh on the first start. One password per database user.
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
+      SNIPPETS_DB_PASSWORD: ${SNIPPETS_DB_PASSWORD:?Set SNIPPETS_DB_PASSWORD in .env}
+      ENGAGEMENT_DB_PASSWORD: ${ENGAGEMENT_DB_PASSWORD:?Set ENGAGEMENT_DB_PASSWORD in .env}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?Set NOTIFICATIONS_DB_PASSWORD in .env}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Set AUDIT_DB_PASSWORD in .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 and later keep the data in a version folder under /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres-data:

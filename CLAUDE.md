@@ -11,14 +11,14 @@ Full spec: `docs/SPEC.md`. Decisions: `docs/adr/` (Phase 0, chunks 6a-8). Curren
 
 ## Commands
 Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`.
-- Infra up: `docker compose -f infra/docker-compose.yml up -d` (Phase 0, chunks 10-12)
+- Infra up (repo root, `.env` is there): `docker compose --env-file .env -f infra/docker-compose.yml up -d` (PostgreSQL now; Redis, Kafka and Keycloak in Phase 0, chunks 11-12)
 - Fast tests of one service: `cd services/<name> && ./mvnw -B test` (Phase 0, chunk 13)
 - Full build with `*IT` tests: `cd services/<name> && ./mvnw -B verify` (Phase 0, chunk 13)
 - Frontend: not set up yet (Phase 1+)
 
 ## Layout
 - `services/<name>/`: one folder per service (first one: `discovery`, Phase 0 chunk 13)
-- `infra/`: Compose file, Keycloak realm and theme, Postgres init script (Phase 0, chunks 10-12)
+- `infra/`: Compose file and `postgres/init.sh` (done); Keycloak realm and theme (Phase 0, chunk 12)
 - `frontend/`: React app (Phase 1+)
 - `docs/`: `SPEC.md`, `adr/` (Phase 0), `specs/` (one spec per phase)
 - `.github/workflows/`: CI (Phase 0, chunk 15)
@@ -31,7 +31,7 @@ Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`
 - Users are identified by the Keycloak `sub` (UUID). Time is `Instant` in UTC.
 - Request bodies bind to DTOs with Bean Validation, never to entities.
 - Check ownership on every read, update and delete. Deny by default.
-- Validate Compose only with `docker compose config --quiet`. Plain `docker compose config` prints the secrets from `.env`.
+- Validate Compose only with `docker compose --env-file .env -f infra/docker-compose.yml config --quiet`. Plain `docker compose config` prints the secrets from `.env`.
 - Bind published ports to `127.0.0.1`. Pin image versions, never `:latest`.
 - Pin GitHub Actions by full commit SHA, with the version in a comment.
 - Ask before adding a dependency. Write the failing test first.

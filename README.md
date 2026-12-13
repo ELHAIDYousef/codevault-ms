@@ -15,10 +15,10 @@ You need Java 21 and Docker.
    # then put your own values in .env
    ```
 
-2. Start the infrastructure (PostgreSQL, Redis, Kafka, Keycloak). *Phase 0, not available yet.*
+2. Start the infrastructure. Today this starts PostgreSQL with six databases. Redis, Kafka and Keycloak join it later in Phase 0. Run it from the repo root: the `.env` file is there, not in `infra/`.
 
    ```bash
-   docker compose -f infra/docker-compose.yml up -d
+   docker compose --env-file .env -f infra/docker-compose.yml up -d
    ```
 
 3. Run the fast tests of one service. *Phase 0, not available yet.*
@@ -37,7 +37,7 @@ The React frontend comes in Phase 1 and later.
 
 ## Repository layout
 
-Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/` and `CLAUDE.md`.
+Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/` (PostgreSQL only so far) and `CLAUDE.md`.
 
 ```text
 codevault-ms/
