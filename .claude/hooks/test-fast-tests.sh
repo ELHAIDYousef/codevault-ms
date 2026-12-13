@@ -34,12 +34,13 @@ BASH_BIN="$(command -v bash)"
 
 # run_hook <cwd> <stop_hook_active> <stub_exit> [path]: prints the exit code.
 # The optional 4th argument replaces PATH for the hook (to simulate a missing tool).
+# CLAUDE_PROJECT_DIR is $HOOK_PROJECT if set (empty means "not set"), otherwise the cwd itself.
 run_hook() {
-  local cwd="$1" active="$2" stub="$3" path="${4:-$PATH}"
+  local cwd="$1" active="$2" stub="$3" path="${4:-$PATH}" project="${HOOK_PROJECT-$1}"
   : > "$WORK/calls.log"
   printf '{"session_id":"s1","cwd":"%s","hook_event_name":"Stop","stop_hook_active":%s}' \
     "$cwd" "$active" |
-    PATH="$path" CALLS_LOG="$WORK/calls.log" STUB_EXIT="$stub" "$BASH_BIN" "$HOOK" \
+    PATH="$path" CLAUDE_PROJECT_DIR="$project" CALLS_LOG="$WORK/calls.log" STUB_EXIT="$stub" "$BASH_BIN" "$HOOK" \
       >"$WORK/out.txt" 2>"$WORK/err.txt"
   echo $?
 }
@@ -85,7 +86,7 @@ check "stop_hook_active true gives exit 0" 0 "$(run_hook "$R1" true 1)"
 R5="$WORK/r5"; make_repo "$R5"
 git -C "$R5" worktree add -q "$WORK/wt" -b feature
 echo "class A { int y; }" > "$WORK/wt/services/discovery/src/A.java"
-check "worktree path works (failing gives 2)" 2 "$(run_hook "$WORK/wt" false 1)"
+check "worktree path works (failing gives 2)" 2 "$(HOOK_PROJECT="$R5" run_hook "$WORK/wt" false 1)"
 grep -q "^$WORK/wt/services/discovery ::" "$WORK/calls.log" && check "runs inside the worktree" 0 0 \
   || check "runs inside the worktree" 0 1
 
@@ -129,6 +130,25 @@ R10="$WORK/r10"; mkdir -p "$R10"; git -C "$R10" init -q -b main   # no commit, s
 check "failing git diff gives exit 1" 1 "$(run_hook "$R10" false 1)"
 grep -qi "git diff" "$WORK/err.txt" && check "git diff failure is explained on stderr" 0 0 \
   || check "git diff failure is explained on stderr" 0 1
+
+# 12. The hook only runs inside this repository (project = CLAUDE_PROJECT_DIR).
+# 12a. A changed, failing service in ANOTHER repo: exit 0, ./mvnw never called.
+R12="$WORK/r12"; make_repo "$R12"
+echo "class A { int z; }" > "$R12/services/discovery/src/A.java"
+check "other repo gives exit 0" 0 "$(HOOK_PROJECT="$R3" run_hook "$R12" false 1)"
+check "other repo: mvnw is never called" 0 "$(wc -c < "$WORK/calls.log" | tr -d ' ')"
+# 12b. A worktree of the project repo, and the project's own subfolder: still runs.
+check "worktree of the project repo runs" 2 "$(HOOK_PROJECT="$R5" run_hook "$WORK/wt" false 1)"
+check "project dir is a subfolder of the repo: runs" 2 "$(HOOK_PROJECT="$R1/services/discovery" run_hook "$R1" false 1)"
+# 12c. Same repo, project given as the worktree and cwd as the main checkout: still same repo.
+echo "class A { int w; }" > "$R5/services/discovery/src/A.java"
+check "main checkout with project = worktree runs" 2 "$(HOOK_PROJECT="$WORK/wt" run_hook "$R5" false 1)"
+# 12d. CLAUDE_PROJECT_DIR missing or not a git repo: we cannot verify, so a visible error (exit 1).
+check "empty CLAUDE_PROJECT_DIR gives exit 1" 1 "$(HOOK_PROJECT="" run_hook "$R1" false 1)"
+grep -q "CLAUDE_PROJECT_DIR" "$WORK/err.txt" && check "empty project dir is explained on stderr" 0 0 \
+  || check "empty project dir is explained on stderr" 0 1
+check "project dir outside git gives exit 1" 1 "$(HOOK_PROJECT="$WORK/plain" run_hook "$R1" false 1)"
+check "mvnw is not called when the project is unknown" 0 "$(wc -c < "$WORK/calls.log" | tr -d ' ')"
 
 # 11. The loop guard is documented in the script.
 grep -q "block once, then allow" "$HOOK" && check "loop guard comment is present" 0 0 \

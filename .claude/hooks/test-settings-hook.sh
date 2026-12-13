@@ -46,13 +46,16 @@ exit 1
 EOF
 chmod +x "$REPO/services/discovery/mvnw"
 echo "class A {}" > "$REPO/services/discovery/src/A.java"
+# The hook only runs inside its own repo, so the temp repo is the project and holds a copy of the hook.
+mkdir -p "$REPO/.claude/hooks"
+cp "$PROJECT/.claude/hooks/fast-tests.sh" "$REPO/.claude/hooks/fast-tests.sh"
 git -C "$REPO" init -q -b main
 git -C "$REPO" -c user.name=t -c user.email=t@t add -A
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m init
 echo "class A { int x; }" > "$REPO/services/discovery/src/A.java"
 
 printf '{"session_id":"s1","cwd":"%s","hook_event_name":"Stop","stop_hook_active":false}' "$REPO" |
-  CLAUDE_PROJECT_DIR="$PROJECT" bash -c "$cmd" >"$WORK/out.txt" 2>"$WORK/err.txt"
+  CLAUDE_PROJECT_DIR="$REPO" bash -c "$cmd" >"$WORK/out.txt" 2>"$WORK/err.txt"
 check "registered command blocks the stop (exit 2)" 2 $?
 grep -q "stub: tests failed" "$WORK/err.txt"
 check "test failure is shown on stderr" 0 $?

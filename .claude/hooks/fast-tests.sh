@@ -34,6 +34,16 @@ cwd="$(printf '%s' "$input" | jq -r '.cwd // empty')"
 # Works for a normal checkout, a subfolder and a git worktree.
 root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 
+# Only run inside THIS repository. We never run ./mvnw from some other repo's folder.
+# Compare the git common dir (the shared .git), not the folder: a worktree has its own
+# folder but the same common dir, so comparing with CLAUDE_PROJECT_DIR directly would break it.
+project="${CLAUDE_PROJECT_DIR:-}"
+[ -n "$project" ] || die "CLAUDE_PROJECT_DIR is not set, cannot tell if this is our repository. Tests were NOT run."
+project_common="$(git -C "$project" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+  || die "CLAUDE_PROJECT_DIR ($project) is not a git repository. Tests were NOT run."
+cwd_common="$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || exit 0
+[ "$cwd_common" = "$project_common" ] || exit 0
+
 # Changed files (tracked changes and new files), NUL-separated, paths relative to the root.
 # Written to a temp file so we can check that git really worked.
 list="$(mktemp)" || die "cannot create a temp file. Tests were NOT run."
