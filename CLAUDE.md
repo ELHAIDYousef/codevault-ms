@@ -11,14 +11,15 @@ Full spec: `docs/SPEC.md`. Decisions: `docs/adr/` (Phase 0, chunks 6a-8). Curren
 
 ## Commands
 Services are independent Maven projects. Each has its own `pom.xml` and `./mvnw`.
-- Infra up (repo root, `.env` is there): `docker compose --env-file .env -f infra/docker-compose.yml up -d` (PostgreSQL now; Redis, Kafka and Keycloak in Phase 0, chunks 11-12)
+- Infra up (repo root, `.env` is there): `docker compose --env-file .env -f infra/docker-compose.yml up -d` (PostgreSQL, Redis, Kafka, Keycloak)
+- Infra checks (need a ready `.env`): `bash infra/postgres/test-postgres.sh`, `bash infra/test-infra.sh`
 - Fast tests of one service: `cd services/<name> && ./mvnw -B test` (Phase 0, chunk 13)
 - Full build with `*IT` tests: `cd services/<name> && ./mvnw -B verify` (Phase 0, chunk 13)
 - Frontend: not set up yet (Phase 1+)
 
 ## Layout
 - `services/<name>/`: one folder per service (first one: `discovery`, Phase 0 chunk 13)
-- `infra/`: Compose file and `postgres/init.sh` (done); Keycloak realm and theme (Phase 0, chunk 12)
+- `infra/`: Compose file (PostgreSQL, Redis, Kafka, Keycloak) and `postgres/init.sh`; Keycloak realm and theme (Phase 1)
 - `frontend/`: React app (Phase 1+)
 - `docs/`: `SPEC.md`, `adr/` (Phase 0), `specs/` (one spec per phase)
 - `.github/workflows/`: CI (Phase 0, chunk 15)

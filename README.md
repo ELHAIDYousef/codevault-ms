@@ -15,13 +15,22 @@ You need Java 21 and Docker.
    # then put your own values in .env
    ```
 
-2. Start the infrastructure. Today this starts PostgreSQL with six databases. Redis, Kafka and Keycloak join it later in Phase 0. Run it from the repo root: the `.env` file is there, not in `infra/`.
+2. Start the infrastructure: PostgreSQL (six databases), Redis, Kafka (KRaft, single node) and Keycloak (dev mode, stored in PostgreSQL). The first start takes a few minutes. Run it from the repo root: the `.env` file is there, not in `infra/`.
 
    ```bash
    docker compose --env-file .env -f infra/docker-compose.yml up -d
    ```
 
    Every port is published on `127.0.0.1` only. If a port is busy on your machine (for example a system PostgreSQL on 5432), set its `*_HOST_PORT` variable in `.env`, such as `POSTGRES_HOST_PORT=5433`. Then connect to that port from the host.
+
+   | Service | From your machine (defaults) | From another container |
+   | --- | --- | --- |
+   | PostgreSQL | `127.0.0.1:5432` (`POSTGRES_HOST_PORT`) | `postgres:5432` |
+   | Redis | `127.0.0.1:6379` (`REDIS_HOST_PORT`) | `redis:6379` |
+   | Kafka | `localhost:9092` (`KAFKA_HOST_PORT`) | `kafka:29092` |
+   | Keycloak | `http://127.0.0.1:8180` (`KEYCLOAK_HOST_PORT`), user `admin`, password `KEYCLOAK_ADMIN_PASSWORD` from `.env` | `keycloak:8080` |
+
+   To check that everything works: `bash infra/postgres/test-postgres.sh` and `bash infra/test-infra.sh`.
 
 3. Run the fast tests of one service. *Phase 0, not available yet.*
 
@@ -39,7 +48,7 @@ The React frontend comes in Phase 1 and later.
 
 ## Repository layout
 
-Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/` (PostgreSQL only so far) and `CLAUDE.md`.
+Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/` and `CLAUDE.md`.
 
 ```text
 codevault-ms/
