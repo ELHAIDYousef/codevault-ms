@@ -32,13 +32,13 @@ You need Java 21 and Docker.
 
    To check that everything works: `bash infra/postgres/test-postgres.sh` and `bash infra/test-infra.sh`.
 
-3. Run the fast tests of one service. *Phase 0, not available yet.*
+3. Run the fast tests of one service. Today there is one service: `discovery` (Eureka).
 
    ```bash
    cd services/<name> && ./mvnw -B test
    ```
 
-4. Run the full build, with the `*IT` integration tests. *Phase 0, not available yet.*
+4. Run the full build, with the `*IT` integration tests.
 
    ```bash
    cd services/<name> && ./mvnw -B verify
@@ -48,7 +48,7 @@ The React frontend comes in Phase 1 and later.
 
 ## Repository layout
 
-Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/` and `CLAUDE.md`.
+Each service is an independent Maven project with its own `pom.xml` and `./mvnw`. Folders appear as the phases are built. Today the repository holds `docs/`, `infra/`, `services/discovery/` and `CLAUDE.md`.
 
 ```text
 codevault-ms/

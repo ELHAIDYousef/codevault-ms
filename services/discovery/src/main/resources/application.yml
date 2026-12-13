@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: discovery
+
+server:
+  port: 8761
+
+eureka:
+  client:
+    # This is the registry itself: it does not register with itself or fetch a registry from anywhere.
+    register-with-eureka: false
+    fetch-registry: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only what is needed. Never expose env, beans, heapdump and so on.
+        include: health,info
